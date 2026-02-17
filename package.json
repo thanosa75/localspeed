@@ -1,0 +1,33 @@
+{
+  "name": "localspeed",
+  "version": "0.1.0",
+  "description": "Monitor internet speed via iperf3 and report to Home Assistant via MQTT",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "jest"
+  },
+  "dependencies": {
+    "mqtt": "^5.0.0",
+    "dotenv": "^16.0.0",
+    "winston": "^3.0.0",
+    "node-cron": "^3.0.0"
+  },
+  "devDependencies": {
+    "jest": "^29.0.0",
+    "nodemon": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "iperf3",
+    "speed-test",
+    "mqtt",
+    "home-assistant",
+    "monitoring"
+  ],
+  "author": "",
+  "license": "MIT"
+}

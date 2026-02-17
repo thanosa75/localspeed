@@ -1,0 +1,100 @@
+# LocalSpeed Monitor - Docker Compose Configuration
+# 
+# This configuration runs the LocalSpeed service which performs
+# periodic iperf3 speed tests and reports results to MQTT/Home Assistant.
+#
+# Usage:
+#   1. Copy .env.example to .env and configure your settings
+#   2. Run: docker-compose up -d
+#
+# Required environment variables (see .env.example):
+#   - IPERF3_HOST: Hostname or IP of iperf3 server
+#   - MQTT_BROKER: MQTT broker URL (e.g., mqtt://homeassistant.local:1883)
+
+version: '3.8'
+
+services:
+  localspeed:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: localspeed:latest
+    container_name: localspeed
+    restart: unless-stopped
+    
+    # Load environment variables from .env file
+    env_file:
+      - .env
+    
+    # Alternative: define environment variables directly
+    # environment:
+    #   - IPERF3_HOST=iperf3.example.com
+    #   - IPERF3_PORT=5201
+    #   - IPERF3_DURATION=10
+    #   - MQTT_BROKER=mqtt://homeassistant.local:1883
+    #   - MQTT_USERNAME=localspeed
+    #   - MQTT_PASSWORD=your_password
+    #   - TEST_INTERVAL=3600
+    #   - LOG_LEVEL=info
+    #   - HA_DEVICE_NAME=LocalSpeed Monitor
+    #   - HA_DEVICE_ID=localspeed_monitor
+    
+    # Network configuration
+    networks:
+      - localspeed-network
+    
+    # Health check configuration
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "node src/index.js"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    
+    # Resource limits (adjust as needed)
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+    
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional: MQTT Broker service (Mosquitto)
+  # Uncomment if you need a local MQTT broker
+  # 
+  # mqtt-broker:
+  #   image: eclipse-mosquitto:2
+  #   container_name: mosquitto
+  #   restart: unless-stopped
+  #   ports:
+  #     - "1883:1883"
+  #     - "9001:9001"
+  #   volumes:
+  #     - mosquitto-config:/mosquitto/config
+  #     - mosquitto-data:/mosquitto/data
+  #     - mosquitto-log:/mosquitto/log
+  #   networks:
+  #     - localspeed-network
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "mosquitto_sub -t '$$SYS/#' -C 1 -i healthcheck -W 3 || exit 1"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+
+networks:
+  localspeed-network:
+    driver: bridge
+
+# volumes:
+#   mosquitto-config:
+#   mosquitto-data:
+#   mosquitto-log:
