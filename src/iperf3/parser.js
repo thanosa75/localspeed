@@ -41,6 +41,27 @@ function safeGet(obj, path, defaultValue = 0) {
 }
 
 /**
+ * Safely access nested object properties, returning null if not found
+ * Used for optional metrics that may not exist in all test types
+ * @param {Object} obj - Object to access
+ * @param {string} path - Dot-notation path
+ * @returns {*} Value at path or null if not found
+ */
+function safeGetNullable(obj, path) {
+  const keys = path.split('.');
+  let current = obj;
+  
+  for (const key of keys) {
+    if (current === null || current === undefined || typeof current !== 'object') {
+      return null;
+    }
+    current = current[key];
+  }
+  
+  return current !== undefined && current !== null ? current : null;
+}
+
+/**
  * Validate that the parsed JSON has the minimum required structure
  * @param {Object} data - Parsed JSON data
  * @returns {boolean} True if structure is valid
@@ -93,6 +114,15 @@ function detectTestType(data) {
 
 /**
  * Parse TCP test results
+ * 
+ * TCP tests do NOT have jitter or packet loss metrics.
+ * These metrics will be explicitly set to null to indicate they are not applicable.
+ * 
+ * iperf3 TCP JSON structure:
+ * - end.sum_sent.bits_per_second - upload bandwidth
+ * - end.sum_received.bits_per_second - download bandwidth
+ * - end.sum_sent.retransmits - TCP retransmits (TCP-specific)
+ * 
  * @param {Object} data - Parsed JSON data
  * @returns {Partial<Iperf3Metrics>} TCP metrics
  */
@@ -112,12 +142,27 @@ function parseTcpResults(data) {
     bytesTransferred,
     duration,
     retransmits,
+    // TCP does not have jitter or packet loss - explicitly set to null
+    jitter: null,
+    lostPackets: null,
+    lostPercent: null,
     testType: 'tcp',
   };
 }
 
 /**
  * Parse UDP test results
+ * 
+ * UDP-specific metrics (jitter, lost_packets) are extracted from end.sum.
+ * These metrics are only available in UDP tests and will be null for TCP.
+ * 
+ * iperf3 UDP JSON structure:
+ * - end.sum.bits_per_second - bandwidth
+ * - end.sum.jitter_ms - jitter in milliseconds (note: key is 'jitter_ms', not 'jitter')
+ * - end.sum.lost_packets - number of lost packets
+ * - end.sum.lost_percent - packet loss percentage
+ * - end.sum.packets - total packets sent
+ * 
  * @param {Object} data - Parsed JSON data
  * @returns {Partial<Iperf3Metrics>} UDP metrics
  */
@@ -127,18 +172,22 @@ function parseUdpResults(data) {
   const bandwidth = safeGet(sum, 'bits_per_second', 0);
   const bytesTransferred = safeGet(sum, 'bytes', 0);
   const duration = safeGet(sum, 'seconds', 0);
-  const lostPackets = safeGet(sum, 'lost_packets', 0);
-  const lostPercent = safeGet(sum, 'lost_percent', 0);
-  const jitter = safeGet(sum, 'jitter_ms', 0);
+  
+  // UDP-specific metrics - use safeGetNullable to return null if not present
+  // These may be null if the UDP test was incomplete or malformed
+  const jitter = safeGetNullable(sum, 'jitter_ms');
+  const lostPackets = safeGetNullable(sum, 'lost_packets');
+  const lostPercent = safeGetNullable(sum, 'lost_percent');
   
   return {
     bandwidth,
     bandwidthMbps: bandwidth / 1_000_000,
     bytesTransferred,
     duration,
-    lostPackets,
-    lostPercent,
-    jitter,
+    // UDP-specific metrics - null if not available (not 0)
+    jitter: jitter !== null ? jitter : null,
+    lostPackets: lostPackets !== null ? lostPackets : null,
+    lostPercent: lostPercent !== null ? lostPercent : null,
     testType: 'udp',
   };
 }
@@ -256,5 +305,6 @@ module.exports = {
   parseIperf3Result,
   parseBidirectionalResult,
   safeGet,
+  safeGetNullable,
   validateStructure,
 };

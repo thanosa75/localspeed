@@ -183,6 +183,11 @@ function generateDiscoveryPayloads(deviceId, deviceName, discoveryPrefix = 'home
 /**
  * Map iperf3 metrics to Home Assistant state values
  * 
+ * Note: jitter and packets_lost are UDP-specific metrics.
+ * For TCP tests, these will be null and should not be published.
+ * Home Assistant will show "unknown" for sensors that don't receive updates,
+ * which is the correct behavior for inapplicable metrics.
+ * 
  * @param {Object} iperf3Result - Parsed iperf3 result from parser
  * @returns {Object} Object mapping metric IDs to values
  */
@@ -196,15 +201,19 @@ function mapMetricsToStates(iperf3Result) {
     states.bandwidth = Number((iperf3Result.bandwidth / 1_000_000).toFixed(2));
   }
   
-  // Jitter (in milliseconds)
-  if (iperf3Result.jitter !== undefined) {
+  // Jitter (in milliseconds) - UDP only
+  // Only publish if we have a valid non-null value
+  if (iperf3Result.jitter !== undefined && iperf3Result.jitter !== null) {
     states.jitter = Number(iperf3Result.jitter.toFixed(3));
   }
+  // If jitter is null (TCP test), don't publish - HA will retain previous value or show "unknown"
   
-  // Packets lost
-  if (iperf3Result.lostPackets !== undefined) {
+  // Packets lost - UDP only
+  // Only publish if we have a valid non-null value
+  if (iperf3Result.lostPackets !== undefined && iperf3Result.lostPackets !== null) {
     states.packets_lost = iperf3Result.lostPackets;
   }
+  // If lostPackets is null (TCP test), don't publish - HA will retain previous value or show "unknown"
   
   // Bytes transferred
   if (iperf3Result.bytesTransferred !== undefined) {

@@ -1,5 +1,5 @@
 # localspeed State
-**Last Updated:** 2026-02-17 20:22
+**Last Updated:** 2026-02-17 22:26
 
 ## Overview
 ### Architecture & Tech Stack
@@ -12,7 +12,7 @@
 LocalSpeed is a monitoring tool that periodically tests internet connectivity speed using iperf3 and reports metrics to Home Assistant via MQTT auto-discovery. It acts as a bridge between network performance testing and home automation monitoring.
 
 ### Latest Achievement
-[2026-02-17 20:22] - Fixed MQTT publisher to preserve last metrics in Home Assistant when service stops (MFR-009)
+[2026-02-17 22:26] - Fixed jitter and packets_lost parsing to correctly handle TCP vs UDP tests (MFR-010)
 
 ## Must Follow Rules
 
@@ -40,6 +40,11 @@ LocalSpeed is a monitoring tool that periodically tests internet connectivity sp
 - _Context:_ Home Assistant may restart or disconnect. Retained messages ensure entities show last known values rather than "unavailable."
 - _Scope:_ `src/mqtt/publisher.js`
 - **Rule:** ALWAYS publish sensor state updates with the `retain: true` flag. This ensures Home Assistant has the last known state after restarts.
+
+**MFR-010 (2026-02-17): UDP-Specific Metrics Handling**
+- _Context:_ Jitter and packet loss are only available in UDP tests. TCP tests do not have these metrics. Returning 0 for TCP tests caused Home Assistant to show misleading values instead of "unknown" or retaining previous values.
+- _Scope:_ `src/iperf3/parser.js`, `src/mqtt/homeassistant.js`
+- **Rule:** UDP-specific metrics (jitter, lostPackets, lostPercent) MUST be set to `null` for TCP tests, NOT `0`. The Home Assistant state mapper MUST NOT publish null values, allowing HA to retain previous values or show "unknown" for inapplicable metrics.
 
 ### Dependencies & Build
 **MFR-001 (2026-02-17): iperf3 Binary Detection**
@@ -82,6 +87,7 @@ LocalSpeed is a monitoring tool that periodically tests internet connectivity sp
 - **2026-02-17:** Implemented multi-stage Docker build for smaller production image
 - **2026-02-17:** Created Application orchestrator class for clean module integration
 - **2026-02-17:** Fixed MQTT disconnect behavior to preserve last metrics in Home Assistant - removed offline availability message from graceful shutdown, LWT still handles unexpected disconnections
+- **2026-02-17:** Fixed jitter/packets_lost parsing - TCP tests return null (not 0) for UDP-specific metrics, Home Assistant mapper skips null values
 
 ## Current State
 
@@ -99,6 +105,7 @@ LocalSpeed is a monitoring tool that periodically tests internet connectivity sp
 - US-011: Docker Compose deployment configuration
 - US-012: Application orchestrator class with full module integration
 - US-013: Quick start documentation for users
+- US-014: UDP-specific metrics (jitter, packets_lost) correctly parsed and handled (MFR-010)
 
 ### In Progress
 - (none - core development complete)
@@ -107,8 +114,7 @@ LocalSpeed is a monitoring tool that periodically tests internet connectivity sp
 1. Create integration tests for end-to-end validation
 2. Add Home Assistant configuration examples and dashboard cards
 3. Performance optimization for resource-constrained environments
-4. Add support for UDP tests with jitter and packet loss metrics
-5. Create example .env file for easy configuration
+4. Create example .env file for easy configuration
 
 ### Known Issues
 - (none)
